@@ -59,10 +59,12 @@ services:
   loki:
     restart: unless-stopped
     image: grafana/loki:latest
-    command: ["-config.file=/etc/loki/local-config.yaml"]
+    user: "0:0"
+    command: ["-config.file=/etc/loki/config.yaml"]
     ports:
       - "3100:3100"
     volumes:
+      - ./logging/loki.yaml:/etc/loki/config.yaml:ro
       - loki-data:/loki
     networks:
       - appnet
