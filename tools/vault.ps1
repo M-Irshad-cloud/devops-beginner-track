@@ -40,3 +40,11 @@ function Invoke-Vault([string]$Method, [string]$Path, [string]$Token, $Body = $n
   if ($Body) { $p.Body = ($Body | ConvertTo-Json -Depth 5) }
   try { Invoke-RestMethod @p } catch { "HTTP $([int]$_.Exception.Response.StatusCode) (denied)" }
 }
+
+# The "secret zero" problem: the app needs these two values just to log in.
+# They go in a git-ignored .env that Compose reads, never into the repo.
+function Write-VaultEnv {
+  $path = Join-Path (Get-Location).Path ".env"
+  [System.IO.File]::WriteAllText($path, "VAULT_ROLE_ID=$($global:RoleId)`nVAULT_SECRET_ID=$($global:SecretId)`n")
+  ".env written (git-ignored, LF line endings). Recreate the app to pick it up:  docker-compose up -d app"
+}
