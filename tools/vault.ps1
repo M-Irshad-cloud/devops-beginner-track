@@ -17,6 +17,7 @@ function Wait-Vault {
 # Dev-mode Vault forgets everything on restart, so setup lives in code
 function Initialize-Vault {
   Wait-Vault
+  v audit enable file file_path=stdout 2>&1 | Out-Null
   v policy write orders-api /vault-config/orders-api-policy.hcl | Out-Null
   if (-not ((v auth list | Out-String) -match "approle/")) { v auth enable approle | Out-Null }
   v write auth/approle/role/orders-api token_policies=orders-api token_ttl=1m token_max_ttl=5m | Out-Null
