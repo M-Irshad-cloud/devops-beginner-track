@@ -6,10 +6,10 @@ containerPort: 5000
 
 blue:
   tag: sha-0004ea0
-  replicas: 2
+  replicas: 0
 green:
   tag: sha-f1366e3
-  replicas: 2
+  replicas: 4
 
 service:
   mode: all
