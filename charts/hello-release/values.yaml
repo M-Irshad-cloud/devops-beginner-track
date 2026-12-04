@@ -9,7 +9,7 @@ blue:
   replicas: 2
 green:
   tag: sha-f1366e3
-  replicas: 0
+  replicas: 2
 
 service:
   mode: active
