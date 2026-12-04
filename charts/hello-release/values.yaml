@@ -1,0 +1,25 @@
+image:
+  repository: ghcr.io/m-irshad-cloud/devops-beginner-track
+  pullPolicy: IfNotPresent
+
+containerPort: 5000
+
+blue:
+  tag: sha-0004ea0
+  replicas: 2
+green:
+  tag: sha-f1366e3
+  replicas: 0
+
+service:
+  mode: active
+  activeTrack: blue
+  port: 80
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

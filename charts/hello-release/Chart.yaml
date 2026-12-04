@@ -1,0 +1,6 @@
+apiVersion: v2
+name: hello-release
+description: Blue-green and replica-ratio canary releases of the hello app using plain Kubernetes objects
+type: application
+version: 0.1.0
+appVersion: "1.0"

@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "containerPort", "blue", "green", "service", "resources"],
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "pullPolicy"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "blue": { "$ref": "#/definitions/track" },
+    "green": { "$ref": "#/definitions/track" },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "activeTrack", "port"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["active", "all"] },
+        "activeTrack": { "type": "string", "enum": ["blue", "green"] },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "resources": { "type": "object" }
+  },
+  "definitions": {
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tag", "replicas"],
+      "properties": {
+        "tag": { "type": "string", "pattern": "^sha-[0-9a-f]{7}$" },
+        "replicas": { "type": "integer", "minimum": 0, "maximum": 10 }
+      }
+    }
+  }
+}
