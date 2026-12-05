@@ -68,7 +68,7 @@ function Show-Release {
 # Send N requests from INSIDE the cluster (a port-forward would stick to one pod) and count the answers
 function Test-Traffic([string]$Svc = "hello-bg", [int]$N = 100) {
   $name = "probe-" + (Get-Random -Maximum 99999)
-  $cmd = "for i in `$(seq 1 $N); do wget -q -O- http://$Svc/; echo; done"
+  $cmd = "sleep 3; for i in `$(seq 1 $N); do wget -q -O- http://$Svc/; echo; done"
   kubectl run $name --rm -i --restart=Never --image=busybox:1.36 -- sh -c $cmd 2>$null |
     Where-Object { $_ -match "message" } |
     Group-Object | Sort-Object Count -Descending |
