@@ -22,6 +22,8 @@ class VaultClient:
     """Minimal Vault client: AppRole login, then read KV v2 secrets with a short-lived token."""
 
     def __init__(self, addr, role_id, secret_id):
+        if not addr.startswith(("http://", "https://")):
+            raise ValueError("Vault address must start with http:// or https://")
         self.addr = addr.rstrip("/")
         self.role_id = role_id
         self.secret_id = secret_id
@@ -34,7 +36,7 @@ class VaultClient:
             headers["X-Vault-Token"] = token
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.addr + "/v1/" + path, data=data, headers=headers, method=method)
-        with urllib.request.urlopen(req, timeout=3) as resp:
+        with urllib.request.urlopen(req, timeout=3) as resp:  # nosec B310 - scheme validated in __init__
             return json.loads(resp.read() or b"{}")
 
     def login(self):
@@ -132,4 +134,4 @@ if (
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(host=os.environ.get("APP_HOST", "127.0.0.1"), port=5000)

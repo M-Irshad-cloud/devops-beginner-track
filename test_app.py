@@ -92,3 +92,8 @@ def test_a_real_denial_is_retried_once_then_raised():
         client.read_secret("orders-api/db")
     assert client.logins == 2
     assert len([c for c in calls if c[0] == "GET"]) == 2
+
+
+def test_vault_address_must_be_http_or_https():
+    with pytest.raises(ValueError):
+        VaultClient("file:///etc/passwd", "role", "secret")

@@ -7,8 +7,10 @@ on:
       - 'app.py'
       - 'test_app.py'
       - 'requirements.txt'
+      - 'requirements-dev.txt'
       - 'Dockerfile'
       - '.dockerignore'
+      - '.trivyignore'
       - '.github/workflows/**'
   pull_request:
     branches: [ main ]
@@ -16,12 +18,16 @@ on:
       - 'app.py'
       - 'test_app.py'
       - 'requirements.txt'
+      - 'requirements-dev.txt'
       - 'Dockerfile'
       - '.dockerignore'
+      - '.trivyignore'
       - '.github/workflows/**'
 
 env:
   IMAGE: ghcr.io/m-irshad-cloud/devops-beginner-track
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.77.0"
 
 jobs:
   test:
@@ -36,13 +42,57 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Run tests
         run: pytest -v
 
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code (full history for the secret scan)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install scanners (pinned versions, downloads checksum-verified)
+        run: |
+          pip install bandit==1.9.4 pip-audit==2.10.1
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL -o gitleaks.tgz "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o gitleaks_sums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep "linux_x64.tar.gz$" gitleaks_sums.txt | awk '{print $1 "  gitleaks.tgz"}' | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          curl -fsSL -o trivy.tgz "$base/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL -o trivy_sums.txt "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep "Linux-64bit.tar.gz$" trivy_sums.txt | awk '{print $1 "  trivy.tgz"}' | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+          sudo install -m 0755 gitleaks trivy /usr/local/bin/
+
+      - name: Secret scan (the whole git history)
+        run: gitleaks git --no-banner --redact --verbose .
+
+      - name: SAST with Bandit
+        run: bandit -r app.py --severity-level medium --confidence-level medium
+
+      - name: Dependency audit, runtime (blocking)
+        run: pip-audit -r requirements.txt
+
+      - name: Dependency audit, dev tools (informational)
+        continue-on-error: true
+        run: pip-audit -r requirements-dev.txt
+
+      - name: Dockerfile misconfiguration scan
+        run: trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile
+
   image:
-    needs: test
+    needs: [test, security]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -56,7 +106,19 @@ jobs:
         run: echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       - name: Build image
-        run: docker build -t "$IMAGE:$TAG" .
+        run: docker build --pull -t "$IMAGE:$TAG" .
+
+      - name: Install Trivy (pinned, checksum-verified)
+        run: |
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          curl -fsSL -o trivy.tgz "$base/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL -o trivy_sums.txt "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep "Linux-64bit.tar.gz$" trivy_sums.txt | awk '{print $1 "  trivy.tgz"}' | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+          sudo install -m 0755 trivy /usr/local/bin/
+
+      - name: Scan the image (gate before anything is pushed)
+        run: trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln "$IMAGE:$TAG"
 
       - name: Smoke test the image
         run: |
