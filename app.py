@@ -36,7 +36,8 @@ class VaultClient:
             headers["X-Vault-Token"] = token
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.addr + "/v1/" + path, data=data, headers=headers, method=method)
-        with urllib.request.urlopen(req, timeout=3) as resp:  # nosec B310 - scheme validated in __init__
+        # The scheme is validated in __init__, so urlopen cannot be pointed at file:// URLs.
+        with urllib.request.urlopen(req, timeout=3) as resp:  # nosec B310
             return json.loads(resp.read() or b"{}")
 
     def login(self):
