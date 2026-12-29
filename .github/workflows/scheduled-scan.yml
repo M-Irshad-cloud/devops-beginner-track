@@ -1,0 +1,39 @@
+name: Scheduled image scan
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_REPO: ghcr.io/m-irshad-cloud/devops-beginner-track
+  TRIVY_VERSION: "0.77.0"
+
+jobs:
+  scan-deployed-image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Work out which image Git says is deployed
+        run: |
+          tag=$(grep -E '^  tag: ' charts/hello-app/values.yaml | awk '{print $2}')
+          echo "Deployed tag according to Git: $tag"
+          test -n "$tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Install Trivy (pinned, checksum-verified)
+        run: |
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          curl -fsSL -o trivy.tgz "$base/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL -o trivy_sums.txt "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep "Linux-64bit.tar.gz$" trivy_sums.txt | awk '{print $1 "  trivy.tgz"}' | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+          sudo install -m 0755 trivy /usr/local/bin/
+
+      - name: Scan the deployed image
+        run: trivy image --image-src remote --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln "$IMAGE_REPO:$TAG"
